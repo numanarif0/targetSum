@@ -1,19 +1,33 @@
-import { View, Text, StyleSheet } from "react-native";
-import { colors } from "../constants/colors"; // Renkleri diğer dosyadan çektik
+import { TouchableOpacity, View, Text, StyleSheet } from "react-native";
+import { colors } from "../constants/colors";
 
 interface BlockProps {
   value: number;
+  isSelected?: boolean; 
+  onPress?: () => void; 
 }
 
 const OneBlock = (props: BlockProps) => {
   const blockColor = colors[props.value];
 
+  if (props.value === 0) {
+    return <View style={[design.block, { backgroundColor: 'transparent' }]} />;
+  }
+
   return (
-    <View style={[design.block, { backgroundColor: blockColor }]}> 
+    <TouchableOpacity 
+      activeOpacity={0.7} 
+      onPress={props.onPress} 
+      style={[
+        design.block, 
+        { backgroundColor: blockColor },
+        props.isSelected ? design.selectedBlock : null 
+      ]}
+    > 
       <Text style={design.blockText}>
-        {props.value === 0 ? '' : props.value}
+        {props.value}
       </Text>
-    </View>
+    </TouchableOpacity>
   );
 };
 
@@ -24,12 +38,17 @@ const design = StyleSheet.create({
     justifyContent: 'center', 
     alignItems: 'center',     
     margin: 2,
+    borderRadius: 5, 
   },
   blockText: {
     color: 'white',      
     fontSize: 20,            
     fontWeight: 'bold',
   },
+  selectedBlock: {
+    borderWidth: 3,
+    borderColor: 'white',
+  }
 });
 
-export default OneBlock; 
+export default OneBlock;
