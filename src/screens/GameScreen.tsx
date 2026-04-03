@@ -25,7 +25,7 @@ const GameScreen = () => {
   const [targetSum, setTargetSum] = useState(Math.floor(Math.random() * 20) + 15);
   const [selectedBlocks, setSelectedBlocks] = useState<{ x: number, y: number }[]>([]);
   const [score, setScore] = useState(0);
-
+  const [isWaiting, setIsWaiting] = useState(false);
 
 
 
@@ -134,55 +134,63 @@ const GameScreen = () => {
     setSelectedBlocks([]);
   };
 
-  useEffect(() => {
-    const gameLoop = setInterval(() => {
+ useEffect(() => {
+  if (isWaiting) return;
 
-      let matrixChanged = false;
-      let newMatrix = gameArea.map(row => [...row]);
-      let nextFallingBlocks: { x: number, y: number, value: number }[] = [];
-      let isGameOver = false;
+  const gameLoop = setInterval(() => {
+    let matrixChanged = false;
+    let newMatrix = gameArea.map(row => [...row]);
+    let nextFallingBlocks: { x: number, y: number, value: number }[] = [];
+    let isGameOver = false;
 
-      fallingBlocks.forEach(block => {
-        const isHittingGround = block.y === 9;
+    fallingBlocks.forEach(block => {
+      const isHittingGround = block.y === 9;
+      const isHittingBlock = !isHittingGround && block.y >= 0 && newMatrix[block.y + 1][block.x] !== 0;
 
-        const isHittingBlock = !isHittingGround && block.y >= 0 && newMatrix[block.y + 1][block.x] !== 0;
-
-        if (isHittingGround || isHittingBlock) {
-          if (block.y <= 0) {
-            isGameOver = true;
-          } else {
-            newMatrix[block.y][block.x] = block.value;
-            matrixChanged = true;
-          }
+      if (isHittingGround || isHittingBlock) {
+        if (block.y <= 0) {
+          isGameOver = true;
         } else {
-          nextFallingBlocks.push({ ...block, y: block.y + 1 });
+          newMatrix[block.y][block.x] = block.value;
+          matrixChanged = true;
         }
-      });
-
-      if (isGameOver) {
-        clearInterval(gameLoop);
-        Alert.alert("Game Over!", "The board is full.");
-        return;
+      } else {
+        nextFallingBlocks.push({ ...block, y: block.y + 1 });
       }
+    });
 
-      if (nextFallingBlocks.length === 0) {
-        nextFallingBlocks.push({
-          x: Math.floor(Math.random() * 8),
-          y: 0,
-          value: Math.floor(Math.random() * 9) + 1
-        });
-      }
+    if (isGameOver) {
+      clearInterval(gameLoop);
+      Alert.alert("Game Over!", "The board is full.");
+      return;
+    }
 
-      if (matrixChanged) {
-        setGameArea(newMatrix);
-      }
+    if (nextFallingBlocks.length === 0) {
+      setIsWaiting(true);
+    }
 
-      setFallingBlocks(nextFallingBlocks);
+    if (matrixChanged) setGameArea(newMatrix);
+    setFallingBlocks(nextFallingBlocks);
 
-    }, 500);
+  }, 200);
 
-    return () => clearInterval(gameLoop);
-  }, [gameArea, fallingBlocks]);
+  return () => clearInterval(gameLoop);
+}, [gameArea, fallingBlocks, isWaiting]);
+
+  useEffect(() => {
+  if (!isWaiting) return;
+
+  const spawnTimer = setTimeout(() => {
+    setFallingBlocks([{
+      x: Math.floor(Math.random() * 8),
+      y: 0,
+      value: Math.floor(Math.random() * 9) + 1
+    }]);
+    setIsWaiting(false);
+  }, 5000);
+
+  return () => clearTimeout(spawnTimer);
+}, [isWaiting]);
 
   return (
     <View style={design.container}>
@@ -197,7 +205,6 @@ const GameScreen = () => {
           <View key={rowIndex} style={design.row}>
             {row.map((cell, columnIndex) => {
 
-              // YENİ: Bu hücrede şu an düşmekte olan bir blok var mı?
               const fallingBlockHere = fallingBlocks.find(b => b.x === columnIndex && b.y === rowIndex);
               const displayValue = fallingBlockHere ? fallingBlockHere.value : cell;
 
@@ -208,7 +215,7 @@ const GameScreen = () => {
                   key={columnIndex}
                   value={displayValue}
                   isSelected={isSelected}
-                  // Düşen bir bloksa tıklanamasın
+
                   onPress={fallingBlockHere ? undefined : () => handleBlockPress(columnIndex, rowIndex)}
                 />
               );
