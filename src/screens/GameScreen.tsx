@@ -26,6 +26,9 @@ const GameScreen = () => {
   const [selectedBlocks, setSelectedBlocks] = useState<{ x: number, y: number }[]>([]);
   const [score, setScore] = useState(0);
 
+
+
+
   const handleBlockPress = (x: number, y: number) => {
     setSelectedBlocks((prevSelected) => {
       const isAlreadySelected = prevSelected.some(block => block.x === x && block.y === y);
@@ -41,23 +44,29 @@ const GameScreen = () => {
       else {
         if (prevSelected.length >= 4) return prevSelected;
 
-        if (prevSelected.length > 1) {
-          const lastBlocks = prevSelected.slice(-2);
-          if (!blockWay(lastBlocks[0].x, lastBlocks[0].y, lastBlocks[1].x, lastBlocks[1].y, x, y)) {
-            return prevSelected;
-          }
+       
           if (prevSelected.length > 0) {
             const hasAdjacent = prevSelected.some((block) => isAdjacent(block.x, block.y, x, y));
             if (!hasAdjacent) {
               return prevSelected;
             }
+               if (prevSelected.length > 1) {
+          const lastBlocks = prevSelected.slice(-2);
+          if (!blockWay(lastBlocks[0].x, lastBlocks[0].y, lastBlocks[1].x, lastBlocks[1].y, x, y)) {
+            return prevSelected;
           }
         }
+          }
+        
 
         return [...prevSelected, { x, y }];
       }
     });
   };
+
+
+
+  
 
   const handleCheck = () => {
     if (selectedBlocks.length < 2) {
