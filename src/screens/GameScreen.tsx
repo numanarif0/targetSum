@@ -1,7 +1,7 @@
 import { View, Text, StyleSheet, TouchableOpacity, Alert } from "react-native";
 import { useState, useEffect } from "react";
 import OneBlock from "../components/OneBlock";
-import { blockWay, isAdjacent } from "../utils/gameLogic";
+import { blockWay, isAdjacent, getPossibleTargetSum } from "../utils/gameLogic";
 
 const GameScreen = () => {
   const startMatrix = Array.from({ length: 10 }, (_, rowIndex) => {
@@ -13,7 +13,6 @@ const GameScreen = () => {
   });
 
   const [gameArea, setGameArea] = useState<number[][]>(startMatrix);
-
   const [fallingBlocks, setFallingBlocks] = useState<{ x: number, y: number, value: number }[]>([
     {
       x: Math.floor(Math.random() * 8),
@@ -21,13 +20,10 @@ const GameScreen = () => {
       value: Math.floor(Math.random() * 9) + 1
     }
   ]);
-
-  const [targetSum, setTargetSum] = useState(Math.floor(Math.random() * 20) + 15);
+  const [targetSum, setTargetSum] = useState(getPossibleTargetSum(startMatrix));
   const [selectedBlocks, setSelectedBlocks] = useState<{ x: number, y: number }[]>([]);
   const [score, setScore] = useState(0);
   const [isWaiting, setIsWaiting] = useState(false);
-
-
 
   const handleBlockPress = (x: number, y: number) => {
     setSelectedBlocks((prevSelected) => {
@@ -36,37 +32,27 @@ const GameScreen = () => {
       if (isAlreadySelected) {
         const index = prevSelected.findIndex(block => block.x === x && block.y === y);
         const isEndBlock = index === 0 || index === prevSelected.length - 1;
-
-        if (!isEndBlock) return prevSelected; // Ortadaki bloğa dokunulsa bile bir şey yapma
-
+        if (!isEndBlock) return prevSelected;
         return prevSelected.filter(block => !(block.x === x && block.y === y));
-      }
-      else {
+      } else {
         if (prevSelected.length >= 4) return prevSelected;
 
-       
-          if (prevSelected.length > 0) {
-            const hasAdjacent = prevSelected.some((block) => isAdjacent(block.x, block.y, x, y));
-            if (!hasAdjacent) {
+        if (prevSelected.length > 0) {
+          const hasAdjacent = prevSelected.some((block) => isAdjacent(block.x, block.y, x, y));
+          if (!hasAdjacent) return prevSelected;
+
+          if (prevSelected.length > 1) {
+            const lastBlocks = prevSelected.slice(-2);
+            if (!blockWay(lastBlocks[0].x, lastBlocks[0].y, lastBlocks[1].x, lastBlocks[1].y, x, y)) {
               return prevSelected;
             }
-               if (prevSelected.length > 1) {
-          const lastBlocks = prevSelected.slice(-2);
-          if (!blockWay(lastBlocks[0].x, lastBlocks[0].y, lastBlocks[1].x, lastBlocks[1].y, x, y)) {
-            return prevSelected;
           }
         }
-          }
-        
 
         return [...prevSelected, { x, y }];
       }
     });
   };
-
-
-
-  
 
   const handleCheck = () => {
     if (selectedBlocks.length < 2) {
@@ -80,7 +66,6 @@ const GameScreen = () => {
     });
 
     if (currentSum === targetSum) {
-
       const poppedCounts = [0, 0, 0, 0, 0, 0, 0, 0];
 
       setGameArea(oldMatrix => {
@@ -105,6 +90,8 @@ const GameScreen = () => {
             }
           }
         }
+
+        setTargetSum(getPossibleTargetSum(newMatrix));
         return newMatrix;
       });
 
@@ -124,77 +111,76 @@ const GameScreen = () => {
       });
 
       setScore(oldScore => oldScore + 10);
-      setTargetSum(Math.floor(Math.random() * 20) + 15);
 
     } else {
-      // BAŞARISIZ
       Alert.alert("Wrong!", `Sum is ${currentSum}, but target is ${targetSum}`);
     }
 
     setSelectedBlocks([]);
   };
 
- useEffect(() => {
-  if (isWaiting) return;
-
-  const gameLoop = setInterval(() => {
-    let matrixChanged = false;
-    let newMatrix = gameArea.map(row => [...row]);
-    let nextFallingBlocks: { x: number, y: number, value: number }[] = [];
-    let isGameOver = false;
-
-    fallingBlocks.forEach(block => {
-      const isHittingGround = block.y === 9;
-      const isHittingBlock = !isHittingGround && block.y >= 0 && newMatrix[block.y + 1][block.x] !== 0;
-
-      if (isHittingGround || isHittingBlock) {
-        if (block.y <= 0) {
-          isGameOver = true;
-        } else {
-          newMatrix[block.y][block.x] = block.value;
-          matrixChanged = true;
-        }
-      } else {
-        nextFallingBlocks.push({ ...block, y: block.y + 1 });
-      }
-    });
-
-    if (isGameOver) {
-      clearInterval(gameLoop);
-      Alert.alert("Game Over!", "The board is full.");
-      return;
-    }
-
-    if (nextFallingBlocks.length === 0) {
-      setIsWaiting(true);
-    }
-
-    if (matrixChanged) setGameArea(newMatrix);
-    setFallingBlocks(nextFallingBlocks);
-
-  }, 200);
-
-  return () => clearInterval(gameLoop);
-}, [gameArea, fallingBlocks, isWaiting]);
-
+  // Game loop
   useEffect(() => {
-  if (!isWaiting) return;
+    if (isWaiting) return;
 
-  const spawnTimer = setTimeout(() => {
-    setFallingBlocks([{
-      x: Math.floor(Math.random() * 8),
-      y: 0,
-      value: Math.floor(Math.random() * 9) + 1
-    }]);
-    setIsWaiting(false);
-  }, 5000);
+    const gameLoop = setInterval(() => {
+      let matrixChanged = false;
+      let newMatrix = gameArea.map(row => [...row]);
+      let nextFallingBlocks: { x: number, y: number, value: number }[] = [];
+      let isGameOver = false;
 
-  return () => clearTimeout(spawnTimer);
-}, [isWaiting]);
+      fallingBlocks.forEach(block => {
+        const isHittingGround = block.y === 9;
+        const isHittingBlock = !isHittingGround && block.y >= 0 && newMatrix[block.y + 1][block.x] !== 0;
+
+        if (isHittingGround || isHittingBlock) {
+          if (block.y <= 0) {
+            isGameOver = true;
+          } else {
+            newMatrix[block.y][block.x] = block.value;
+            matrixChanged = true;
+          }
+        } else {
+          nextFallingBlocks.push({ ...block, y: block.y + 1 });
+        }
+      });
+
+      if (isGameOver) {
+        clearInterval(gameLoop);
+        Alert.alert("Game Over!", "The board is full.");
+        return;
+      }
+
+      if (nextFallingBlocks.length === 0) {
+        setIsWaiting(true);
+      }
+
+      if (matrixChanged) setGameArea(newMatrix);
+      setFallingBlocks(nextFallingBlocks);
+
+    }, 200);
+
+    return () => clearInterval(gameLoop);
+  }, [gameArea, fallingBlocks, isWaiting]);
+
+  // 5 saniye bekleyip yeni blok spawn et
+  useEffect(() => {
+    if (!isWaiting) return;
+
+    const spawnTimer = setTimeout(() => {
+      setFallingBlocks([{
+        x: Math.floor(Math.random() * 8),
+        y: 0,
+        value: Math.floor(Math.random() * 9) + 1
+      }]);
+      setIsWaiting(false);
+    }, 5000);
+
+    return () => clearTimeout(spawnTimer);
+  }, [isWaiting]);
 
   return (
     <View style={design.container}>
-
       <View style={design.header}>
         <Text style={design.scoreText}>Score: {score}</Text>
         <Text style={design.targetText}>Target: {targetSum}</Text>
@@ -204,10 +190,8 @@ const GameScreen = () => {
         {gameArea.map((row, rowIndex) => (
           <View key={rowIndex} style={design.row}>
             {row.map((cell, columnIndex) => {
-
               const fallingBlockHere = fallingBlocks.find(b => b.x === columnIndex && b.y === rowIndex);
               const displayValue = fallingBlockHere ? fallingBlockHere.value : cell;
-
               const isSelected = selectedBlocks.some(b => b.x === columnIndex && b.y === rowIndex);
 
               return (
@@ -215,7 +199,6 @@ const GameScreen = () => {
                   key={columnIndex}
                   value={displayValue}
                   isSelected={isSelected}
-
                   onPress={fallingBlockHere ? undefined : () => handleBlockPress(columnIndex, rowIndex)}
                 />
               );
@@ -227,7 +210,6 @@ const GameScreen = () => {
       <TouchableOpacity style={design.checkButton} onPress={handleCheck}>
         <Text style={design.checkButtonText}>CHECK SUM</Text>
       </TouchableOpacity>
-
     </View>
   );
 };
