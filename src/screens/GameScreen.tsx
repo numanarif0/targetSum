@@ -95,20 +95,6 @@ const GameScreen = () => {
         return newMatrix;
       });
 
-      setFallingBlocks(oldFalling => {
-        let addedBlocks = [...oldFalling];
-        for (let x = 0; x < 8; x++) {
-          const count = poppedCounts[x];
-          for (let i = 1; i <= count; i++) {
-            addedBlocks.push({
-              x: x,
-              y: -i,
-              value: Math.floor(Math.random() * 9) + 1
-            });
-          }
-        }
-        return addedBlocks;
-      });
 
       setScore(oldScore => oldScore + 10);
 
