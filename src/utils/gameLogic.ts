@@ -27,7 +27,7 @@ export const getPossibleTargetSum = (matrix: number[][]): number => {
   const dfs = (
     path: { x: number, y: number }[],
     currentSum: number,
-    direction: [number, number] | null // ✅ Mevcut yön
+    direction: [number, number] | null 
   ) => {
     if (path.length >= 2) {
       possibleSums.push(currentSum);
@@ -37,7 +37,7 @@ export const getPossibleTargetSum = (matrix: number[][]): number => {
     const last = path[path.length - 1];
 
     for (const [dy, dx] of directions) {
-      // ✅ Yön belirlendiyse sadece o yönde devam et
+
       if (direction && (dy !== direction[0] || dx !== direction[1])) continue;
 
       const nx = last.x + dx;
@@ -47,7 +47,6 @@ export const getPossibleTargetSum = (matrix: number[][]): number => {
       if (matrix[ny][nx] === 0) continue;
       if (path.some(p => p.x === nx && p.y === ny)) continue;
 
-      // ✅ İlk adımda yön belirlenir, sonraki adımlarda sabit kalır
       const nextDirection: [number, number] = direction ?? [dy, dx];
       dfs([...path, { x: nx, y: ny }], currentSum + matrix[ny][nx], nextDirection);
     }
@@ -56,7 +55,7 @@ export const getPossibleTargetSum = (matrix: number[][]): number => {
   for (let y = 0; y < rows; y++) {
     for (let x = 0; x < cols; x++) {
       if (matrix[y][x] !== 0) {
-        dfs([{ x, y }], matrix[y][x], null); // Başlangıçta yön yok
+        dfs([{ x, y }], matrix[y][x], null);
       }
     }
   }

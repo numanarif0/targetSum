@@ -105,7 +105,7 @@ const GameScreen = () => {
     setSelectedBlocks([]);
   };
 
-  // Game loop
+
   useEffect(() => {
     if (isWaiting) return;
 
@@ -149,7 +149,6 @@ const GameScreen = () => {
     return () => clearInterval(gameLoop);
   }, [gameArea, fallingBlocks, isWaiting]);
 
-  // 5 saniye bekleyip yeni blok spawn et
   useEffect(() => {
     if (!isWaiting) return;
 
