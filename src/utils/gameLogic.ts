@@ -1,3 +1,38 @@
+// Her sayının puan değeri (PDF tablosuna göre)
+export const POINT_VALUES: Record<number, number> = {
+  1: 1,
+  2: 2,
+  3: 3,
+  4: 5,
+  5: 7,
+  6: 9,
+  7: 12,
+  8: 15,
+  9: 20,
+};
+
+// Seçilen blokların toplam puanını hesaplar
+export const calculateScore = (
+  selectedBlocks: { x: number; y: number }[],
+  matrix: number[][]
+): number => {
+  let totalPoints = 0;
+  selectedBlocks.forEach(block => {
+    const value = matrix[block.y][block.x];
+    totalPoints += POINT_VALUES[value] || 0;
+  });
+  return totalPoints;
+};
+
+// Puana göre blok düşme süresini hesaplar (ms cinsinden)
+export const getDropInterval = (totalScore: number): number => {
+  if (totalScore >= 400) return 1000;
+  if (totalScore >= 300) return 2000;
+  if (totalScore >= 200) return 3000;
+  if (totalScore >= 100) return 4000;
+  return 5000;
+};
+
 export const isAdjacent = (x1: number, y1: number, x2: number, y2: number) => {
   const dx = Math.abs(x1 - x2);
   const dy = Math.abs(y1 - y2);

@@ -1,18 +1,26 @@
 import { View, Text, StyleSheet, TouchableOpacity, Alert } from "react-native";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import OneBlock from "../components/OneBlock";
-import { blockWay, isAdjacent, getPossibleTargetSum } from "../utils/gameLogic";
+import { blockWay, isAdjacent, getPossibleTargetSum, calculateScore, getDropInterval } from "../utils/gameLogic";
+import { saveScore } from "../utils/storage";
 
-const GameScreen = () => {
-  const startMatrix = Array.from({ length: 10 }, (_, rowIndex) => {
-    if (rowIndex > 6) {
-      return Array.from({ length: 8 }, () => Math.floor(Math.random() * 9) + 1);
-    } else {
-      return Array(8).fill(0);
-    }
-  });
+interface GameScreenProps {
+  playerName: string;
+  onGameOver?: (finalScore: number) => void;
+  onGoHome?: () => void;
+}
 
-  const [gameArea, setGameArea] = useState<number[][]>(startMatrix);
+const createStartMatrix = (): number[][] =>
+  Array.from({ length: 10 }, (_, rowIndex) =>
+    rowIndex > 6
+      ? Array.from({ length: 8 }, () => Math.floor(Math.random() * 9) + 1)
+      : Array(8).fill(0)
+  );
+
+const GameScreen = ({ playerName, onGameOver, onGoHome }: GameScreenProps) => {
+  const initialMatrix = useRef(createStartMatrix()).current;
+
+  const [gameArea, setGameArea] = useState<number[][]>(initialMatrix);
   const [fallingBlocks, setFallingBlocks] = useState<{ x: number, y: number, value: number }[]>([
     {
       x: Math.floor(Math.random() * 8),
@@ -20,12 +28,24 @@ const GameScreen = () => {
       value: Math.floor(Math.random() * 9) + 1
     }
   ]);
-  const [targetSum, setTargetSum] = useState(getPossibleTargetSum(startMatrix));
+  const [targetSum, setTargetSum] = useState(() => getPossibleTargetSum(initialMatrix));
   const [selectedBlocks, setSelectedBlocks] = useState<{ x: number, y: number }[]>([]);
   const [score, setScore] = useState(0);
   const [isWaiting, setIsWaiting] = useState(false);
+  const [wrongCount, setWrongCount] = useState(0);
+  const [isGameOver, setIsGameOver] = useState(false);
+
+  // Score ref for use in timers (closure issue fix)
+  const scoreRef = useRef(score);
+  useEffect(() => {
+    scoreRef.current = score;
+  }, [score]);
+
+
 
   const handleBlockPress = (x: number, y: number) => {
+    if (isGameOver) return;
+
     setSelectedBlocks((prevSelected) => {
       const isAlreadySelected = prevSelected.some(block => block.x === x && block.y === y);
 
@@ -54,9 +74,28 @@ const GameScreen = () => {
     });
   };
 
+
+
+  // Ceza mekanizması: Tüm sütunlardan yukarıdan blok düşür
+  const applyPenalty = () => {
+    const penaltyBlocks: { x: number, y: number, value: number }[] = [];
+    for (let x = 0; x < 8; x++) {
+      penaltyBlocks.push({
+        x,
+        y: 0,
+        value: Math.floor(Math.random() * 9) + 1,
+      });
+    }
+    setFallingBlocks(prev => [...prev, ...penaltyBlocks]);
+    setIsWaiting(false);
+  };
+
+
   const handleCheck = () => {
+    if (isGameOver) return;
+
     if (selectedBlocks.length < 2) {
-      Alert.alert("Warning", "You must select at least 2 blocks!");
+      Alert.alert("Uyarı", "En az 2 blok seçmelisiniz!");
       return;
     }
 
@@ -66,54 +105,59 @@ const GameScreen = () => {
     });
 
     if (currentSum === targetSum) {
-      const poppedCounts = [0, 0, 0, 0, 0, 0, 0, 0];
+      const earnedPoints = calculateScore(selectedBlocks, gameArea);
 
-      setGameArea(oldMatrix => {
-        const newMatrix = oldMatrix.map(row => [...row]);
+      const newMatrix = gameArea.map(row => [...row]);
+      selectedBlocks.forEach(block => {
+        newMatrix[block.y][block.x] = 0;
+      });
 
-        selectedBlocks.forEach(block => {
-          newMatrix[block.y][block.x] = 0;
-          poppedCounts[block.x]++;
-        });
-
-        for (let x = 0; x < 8; x++) {
-          for (let y = 8; y >= 0; y--) {
-            if (newMatrix[y][x] !== 0) {
-              let targetY = y;
-              while (targetY + 1 <= 9 && newMatrix[targetY + 1][x] === 0) {
-                targetY++;
-              }
-              if (targetY !== y) {
-                newMatrix[targetY][x] = newMatrix[y][x];
-                newMatrix[y][x] = 0;
-              }
+      // Yerçekimi: blokları aşağı kaydır
+      for (let x = 0; x < 8; x++) {
+        for (let y = 8; y >= 0; y--) {
+          if (newMatrix[y][x] !== 0) {
+            let targetY = y;
+            while (targetY + 1 <= 9 && newMatrix[targetY + 1][x] === 0) {
+              targetY++;
+            }
+            if (targetY !== y) {
+              newMatrix[targetY][x] = newMatrix[y][x];
+              newMatrix[y][x] = 0;
             }
           }
         }
+      }
 
-        setTargetSum(getPossibleTargetSum(newMatrix));
-        return newMatrix;
-      });
-
-
-      setScore(oldScore => oldScore + 10);
+      setGameArea(newMatrix);
+      setTargetSum(getPossibleTargetSum(newMatrix));
+      setScore(oldScore => oldScore + earnedPoints);
 
     } else {
-      Alert.alert("Wrong!", `Sum is ${currentSum}, but target is ${targetSum}`);
+      // Yanlış hamle
+      const newWrongCount = wrongCount + 1;
+      setWrongCount(newWrongCount);
+
+      if (newWrongCount >= 3) {
+        // CEZA: Tüm sütunlardan yukarıdan blok düşür
+        applyPenalty();
+        setWrongCount(0);
+      }
     }
 
     setSelectedBlocks([]);
   };
 
 
+
+  // Game loop - blok düşürme
   useEffect(() => {
-    if (isWaiting) return;
+    if (isWaiting || isGameOver) return;
 
     const gameLoop = setInterval(() => {
       let matrixChanged = false;
       let newMatrix = gameArea.map(row => [...row]);
       let nextFallingBlocks: { x: number, y: number, value: number }[] = [];
-      let isGameOver = false;
+      let gameEnded = false;
 
       fallingBlocks.forEach(block => {
         const isHittingGround = block.y === 9;
@@ -121,7 +165,7 @@ const GameScreen = () => {
 
         if (isHittingGround || isHittingBlock) {
           if (block.y <= 0) {
-            isGameOver = true;
+            gameEnded = true;
           } else {
             newMatrix[block.y][block.x] = block.value;
             matrixChanged = true;
@@ -131,9 +175,16 @@ const GameScreen = () => {
         }
       });
 
-      if (isGameOver) {
+      if (gameEnded) {
         clearInterval(gameLoop);
-        Alert.alert("Game Over!", "The board is full.");
+        setIsGameOver(true);
+        if (matrixChanged) setGameArea(newMatrix);
+        setFallingBlocks(nextFallingBlocks);
+
+        const finalScore = scoreRef.current;
+        saveScore(playerName, finalScore).then(() => {
+          onGameOver?.(finalScore);
+        });
         return;
       }
 
@@ -147,31 +198,48 @@ const GameScreen = () => {
     }, 200);
 
     return () => clearInterval(gameLoop);
-  }, [gameArea, fallingBlocks, isWaiting]);
+  }, [gameArea, fallingBlocks, isWaiting, isGameOver]);
 
+
+
+  // Blok spawn timer
   useEffect(() => {
-    if (!isWaiting) return;
+    if (!isWaiting || isGameOver) return;
+
+    // Hızı ref'ten değil, o anki skordan hesaplayalım
+    // ama bağımlılık dizisine score eklemiyoruz ki timer resetlenmesin
+    const dropInterval = getDropInterval(scoreRef.current);
 
     const spawnTimer = setTimeout(() => {
-      setFallingBlocks([{
+      setFallingBlocks(prev => [...prev, {
         x: Math.floor(Math.random() * 8),
         y: 0,
         value: Math.floor(Math.random() * 9) + 1
       }]);
       setIsWaiting(false);
-    }, 5000);
+    }, dropInterval);
 
     return () => clearTimeout(spawnTimer);
-  }, [isWaiting]);
+  }, [isWaiting, isGameOver]);
+
+
+  // Mevcut hız bilgisi
+  const currentSpeed = getDropInterval(score) / 1000;
 
   return (
     <View style={design.container}>
       <View style={design.header}>
-        <Text style={design.scoreText}>Score: {score}</Text>
-        <Text style={design.targetText}>Target: {targetSum}</Text>
+        <View style={design.headerLeft}>
+          <Text style={design.scoreText}>Puan: {score}</Text>
+          <Text style={design.speedText}>Hız: {currentSpeed}sn</Text>
+        </View>
+        <View style={design.headerRight}>
+          <Text style={design.targetText}>Hedef: {targetSum}</Text>
+          <Text style={design.wrongText}>Yanlış: {wrongCount}/3</Text>
+        </View>
       </View>
 
-      <View>
+      <View style={design.gameBoard}>
         {gameArea.map((row, rowIndex) => (
           <View key={rowIndex} style={design.row}>
             {row.map((cell, columnIndex) => {
@@ -192,41 +260,72 @@ const GameScreen = () => {
         ))}
       </View>
 
-      <TouchableOpacity style={design.checkButton} onPress={handleCheck}>
-        <Text style={design.checkButtonText}>CHECK SUM</Text>
-      </TouchableOpacity>
+      {!isGameOver && (
+        <TouchableOpacity style={design.checkButton} onPress={handleCheck}>
+          <Text style={design.checkButtonText}>KONTROL ET</Text>
+        </TouchableOpacity>
+      )}
+
+
     </View>
   );
 };
+
+
 
 const design = StyleSheet.create({
   container: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: 'black',
+    backgroundColor: '#0a0a1a',
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    width: '80%',
-    marginBottom: 20,
+    width: '90%',
+    marginBottom: 15,
+    paddingHorizontal: 10,
+  },
+  headerLeft: {
+    alignItems: 'flex-start',
+  },
+  headerRight: {
+    alignItems: 'flex-end',
   },
   scoreText: {
     color: '#00FF00',
-    fontSize: 24,
+    fontSize: 22,
     fontWeight: 'bold',
+  },
+  speedText: {
+    color: '#87CEEB',
+    fontSize: 14,
+    marginTop: 2,
   },
   targetText: {
     color: '#FFD700',
-    fontSize: 24,
+    fontSize: 22,
     fontWeight: 'bold',
+  },
+  wrongText: {
+    color: '#FF6347',
+    fontSize: 14,
+    fontWeight: 'bold',
+    marginTop: 2,
+  },
+  gameBoard: {
+    borderWidth: 2,
+    borderColor: '#333',
+    borderRadius: 8,
+    padding: 2,
+    backgroundColor: '#111122',
   },
   row: {
     flexDirection: 'row',
   },
   checkButton: {
-    marginTop: 30,
+    marginTop: 20,
     backgroundColor: '#3357FF',
     paddingVertical: 12,
     paddingHorizontal: 40,
@@ -236,7 +335,7 @@ const design = StyleSheet.create({
     color: 'white',
     fontSize: 20,
     fontWeight: 'bold',
-  }
+  },
 });
 
 export default GameScreen;
