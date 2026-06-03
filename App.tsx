@@ -46,6 +46,7 @@ export default function App() {
       <LeaderboardScreen
         lastScore={lastScore}
         onPlayAgain={() => {
+          setLastScore(undefined);
           setGameKey(k => k + 1);
           setCurrentScreen('game');
         }}

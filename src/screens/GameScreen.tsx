@@ -78,15 +78,23 @@ const GameScreen = ({ playerName, onGameOver, onGoHome }: GameScreenProps) => {
 
   // Ceza mekanizması: Tüm sütunlardan yukarıdan blok düşür
   const applyPenalty = () => {
-    const penaltyBlocks: { x: number, y: number, value: number }[] = [];
-    for (let x = 0; x < 8; x++) {
-      penaltyBlocks.push({
-        x,
-        y: 0,
-        value: Math.floor(Math.random() * 9) + 1,
-      });
-    }
-    setFallingBlocks(prev => [...prev, ...penaltyBlocks]);
+    setFallingBlocks(prev => {
+      const penaltyBlocks: { x: number, y: number, value: number }[] = [];
+      for (let x = 0; x < 8; x++) {
+        // Tepesi dolu ya da zaten en üstte düşen bloğu olan sütunlara ekleme;
+        // aksi halde aynı hücreye iki blok binip biri görünmeden kaybolur.
+        const topOccupied = gameArea[0][x] !== 0;
+        const hasFallingAtTop = prev.some(b => b.x === x && b.y <= 0);
+        if (topOccupied || hasFallingAtTop) continue;
+
+        penaltyBlocks.push({
+          x,
+          y: 0,
+          value: Math.floor(Math.random() * 9) + 1,
+        });
+      }
+      return [...prev, ...penaltyBlocks];
+    });
     setIsWaiting(false);
   };
 
@@ -159,7 +167,12 @@ const GameScreen = ({ playerName, onGameOver, onGoHome }: GameScreenProps) => {
       let nextFallingBlocks: { x: number, y: number, value: number }[] = [];
       let gameEnded = false;
 
-      fallingBlocks.forEach(block => {
+      // En alttaki bloklardan başlayarak işle. Yerleşen bloklar anında newMatrix'e
+      // yazıldığı için aynı sütunda üst üste düşen bloklar birbirine çarpıp doğru
+      // sırayla yerleşir; böylece bloklar birbirinin içinden geçip kaybolmaz.
+      const sortedBlocks = [...fallingBlocks].sort((a, b) => b.y - a.y);
+
+      sortedBlocks.forEach(block => {
         const isHittingGround = block.y === 9;
         const isHittingBlock = !isHittingGround && block.y >= 0 && newMatrix[block.y + 1][block.x] !== 0;
 
