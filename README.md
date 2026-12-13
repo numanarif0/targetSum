@@ -1,93 +1,56 @@
-<div align="center">
-
 # Target Sum
 
-**Sayı Bloklarıyla Hedef Toplamı Yakalama Oyunu**
+**A falling-block number puzzle for Android, iOS and the web.** Numbered blocks drop onto the board; pick a straight line of neighbouring blocks whose values add up to the target before the board fills up.
 
-React Native (Expo) ile geliştirilmiş, yukarıdan düşen sayı bloklarını birleştirerek hedef toplamı tutturmaya dayalı bulmaca oyunu.
-
-</div>
-
----
-
-## Hakkında
-
-Target Sum, 8 sütunlu bir oyun alanında yukarıdan düşen sayılı bloklarla oynanan bir bulmaca oyunudur. Oyuncu, birbirine komşu blokları seçerek değerlerinin toplamını ekrandaki **hedef toplama (target sum)** eşitlemeye çalışır. Doğru seçimler blokları temizleyip puan kazandırır; yanlış seçimler ise ceza olarak tüm sütunlara yeni bloklar düşürür.
-
-Oyun, hem mobil (iOS / Android) hem de web üzerinde Expo ile çalışacak şekilde tasarlanmıştır.
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![React Native](https://img.shields.io/badge/React%20Native%200.81-20232A?style=flat-square&logo=react&logoColor=61DAFB)
+![Expo](https://img.shields.io/badge/Expo%2054-000020?style=flat-square&logo=expo&logoColor=white)
 
 ---
 
-## Nasıl Oynanır?
+## How to play
 
-- Yukarıdan sayılı bloklar düşer ve oyun alanında birikir.
-- Toplamı hedef sayıya ulaşacak şekilde, birbirine **komşu** ve geçerli bir yol oluşturan en fazla 4 blok seçilir.
-- Doğru seçim blokları temizler ve puan kazandırır.
-- Yanlış seçimler birikince ceza tetiklenir ve tüm sütunlara yeni bloklar eklenir.
-- Oyun sonunda skor, oyuncu adıyla birlikte lider tablosuna kaydedilir.
+- Select **2 to 4 adjacent blocks in a straight line** (horizontal, vertical or diagonal) whose sum equals the target.
+- A correct selection clears the blocks, the blocks above fall down, and you score points.
+- Higher numbers are worth more: a 1 gives 1 point, a 9 gives 20.
+- Three wrong answers trigger a **penalty**: a new block drops into every column.
+- The game ends when the board overflows, and your score goes to the leaderboard.
 
----
+## Features
 
-## Özellikler
+- **Always solvable targets:** a depth-first search over the board picks a target that at least one valid line can reach
+- **Rising difficulty:** the drop interval shrinks from 5 seconds to 1 second as the score grows
+- **Path validation:** only connected straight lines are accepted
+- **Local leaderboard** stored on the device with AsyncStorage
+- **Cross-platform:** Android, iOS and web through Expo and react-native-web
 
-- **Düşen blok mekaniği** — Bloklar zamanla hızlanarak düşer ve zorluk artar.
-- **Komşuluk ve yol kontrolü** — Yalnızca geçerli, bağlı blok dizileri seçilebilir.
-- **Puanlama ve ceza sistemi** — Doğru eşleşmeler puan, yanlışlar ceza getirir.
-- **Lider tablosu** — Skorlar `AsyncStorage` ile cihazda saklanır.
-- **Çok platform** — Android, iOS ve web (Expo + react-native-web).
-
----
-
-## Teknoloji Yığını
-
-- **Dil:** TypeScript
-- **Çatı:** React Native + [Expo](https://expo.dev/)
-- **Web desteği:** react-native-web
-- **Kalıcı veri:** `@react-native-async-storage/async-storage`
-
----
-
-## Proje Yapısı
+## Project structure
 
 ```
 targetSum/
-├── App.tsx                 # Ekran yönlendirmesi (home / game / leaderboard)
-├── index.ts                # Giriş noktası
+├── App.tsx              # Screen routing: home, game, leaderboard
+├── index.ts             # Entry point
 ├── src/
-│   ├── screens/            # HomeScreen, GameScreen, LeaderboardScreen
-│   ├── components/         # OneBlock vb. arayüz bileşenleri
-│   └── utils/              # gameLogic, storage
-└── assets/                 # Görseller ve statik dosyalar
+│   ├── screens/         # HomeScreen, GameScreen, LeaderboardScreen
+│   ├── components/      # OneBlock
+│   └── utils/
+│       ├── gameLogic.ts # Scoring, adjacency, line check, target search, speed
+│       └── storage.ts   # Leaderboard persistence
+└── assets/
 ```
 
----
+## Getting started
 
-## Kurulum ve Çalıştırma
-
-### Gereksinimler
-- Node.js ve npm
-- Expo CLI (veya `npx`)
-
-### Adımlar
+**Requirements:** Node.js with npm.
 
 ```bash
 npm install
-
-# Geliştirme sunucusunu başlat
-npm start
-
-# Doğrudan platform seçerek başlatmak için:
-npm run android
-npm run ios
-npm run web
+npm start          # Expo dev server
+npm run android    # or: npm run ios, npm run web
 ```
 
-Mobilde çalıştırmak için telefonunuza **Expo Go** uygulamasını kurup terminalde çıkan QR kodu okutabilirsiniz.
+To play on a phone, install **Expo Go** and scan the QR code shown in the terminal.
 
----
+## Team
 
-## İletişim
-
-- **E-posta:** numanarifdeniz@gmail.com
-- **GitHub:** [github.com/numanarif0](https://github.com/numanarif0)
-- **LinkedIn:** [linkedin.com/in/numanarifdeniz](https://linkedin.com/in/numanarifdeniz)
+Developed by [@numanarif0](https://github.com/numanarif0) and [@UTQcloud](https://github.com/UTQcloud).
